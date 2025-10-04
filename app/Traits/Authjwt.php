@@ -7,12 +7,10 @@ use \Firebase\JWT\Key;
 
 trait Authjwt
 {
-    // Aquí puedes agregar métodos relacionados con JWT
     private $secretKey = SECRET_KEY;
 
     function generateToken(int $id, string $correo)
     {
-        // Implementa la lógica para generar un token JWT
         $payload = [
             'iss' => 'your-issuer', // Emisor del token
             'aud' => 'your-audience', // Audiencia del token
