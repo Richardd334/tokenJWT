@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prueba API JWT</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:20px}
+    form{border:1px solid #ddd;padding:12px;margin-bottom:16px;border-radius:6px}
+    label{display:block;margin:6px 0 2px}
+    input{padding:8px;width:100%;box-sizing:border-box}
+    button{margin-top:8px;padding:8px 12px}
+    pre{background:#f7f7f7;padding:10px;border-radius:6px;overflow:auto}
+  </style>
+</head>
+<body>
+  <h1>Probar API (register / login)</h1>
+
+  <form id="registerForm">
+    <h2>Registro</h2>
+    <label for="reg-nombre">Nombre (opcional)</label>
+    <input id="reg-nombre" name="nombre" placeholder="Tu nombre" />
+    <label for="reg-correo">Correo</label>
+    <input id="reg-correo" name="correo" required placeholder="correo@ejemplo.com" />
+    <label for="reg-pass">Contraseña</label>
+    <input id="reg-pass" name="pass" type="password" required placeholder="contraseña" />
+    <button type="submit">Registrar</button>
+  </form>
+
+  <form id="loginForm">
+    <h2>Login</h2>
+    <label for="log-correo">Correo</label>
+    <input id="log-correo" name="correo" required placeholder="correo@ejemplo.com" />
+    <label for="log-pass">Contraseña</label>
+    <input id="log-pass" name="pass" type="password" required placeholder="contraseña" />
+    <button type="submit">Login</button>
+  </form>
+
+  <div>
+    <h3>Última respuesta (JSON)</h3>
+    <pre id="output">Nada aun</pre>
+  </div>
+
+  <div>
+    <h3>Diagnóstico</h3>
+    <button id="btnPing">Probar Ping</button>
+  </div>
+
+  <div>
+    <h3>Token almacenado</h3>
+    <pre id="token">(vacío)</pre>
+    <button id="clearToken">Borrar token</button>
+  </div>
+
+  <script>
+  // Compute base path from current location so fetch uses the correct app path
+  // e.g. if page is http://localhost/JWT/test.html -> basePath = '/JWT'
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  // assume project root is the first path segment (e.g. 'JWT')
+  const basePath = pathParts.length ? '/' + pathParts[0] : '';
+  const root = basePath;
+    const out = document.getElementById('output');
+    const tokenEl = document.getElementById('token');
+
+    function show(obj){ out.textContent = JSON.stringify(obj, null, 2); }
+
+    // Try multiple URLs in sequence until one returns a non-HTML response
+    async function fetchWithFallback(urls, options){
+      const failures = [];
+      for (const u of urls){
+        try{
+          const res = await fetch(u, options);
+          const ctype = res.headers.get('content-type') || '';
+          // Accept successful JSON response
+          if (res.ok && !ctype.includes('text/html')){
+            return res;
+          }
+
+          // Read text body for debugging
+          let text = '';
+          try{ text = await res.text(); }catch(e){ text = '<unable to read body>'; }
+          failures.push({ url: u, status: res.status, contentType: ctype, body: text });
+          // try next
+        }catch(err){
+          failures.push({ url: u, error: err.message });
+          continue;
+        }
+      }
+      // If all failed, throw with collected details
+      const err = new Error('All fallback URLs failed');
+      err.failures = failures;
+      throw err;
+    }
+
+    // Mostrar token localStorage
+    function refreshTokenUI(){
+      const t = localStorage.getItem('jwt_token');
+      tokenEl.textContent = t ? t : '(vacío)';
+    }
+    refreshTokenUI();
+
+    document.getElementById('clearToken').addEventListener('click', ()=>{
+      localStorage.removeItem('jwt_token');
+      refreshTokenUI();
+    });
+
+    document.getElementById('btnPing').addEventListener('click', async ()=>{
+      try{
+        const urls = [root + '/ping.php', root + '/index.php/ping.php', root + '/ping', root + '/index.php/ping'];
+        const res = await fetchWithFallback(urls, { method: 'GET' });
+        const data = await res.json().catch(()=>({ error: 'No JSON response' }));
+        const headers = {};
+        res.headers.forEach((v,k)=> headers[k]=v);
+        show({ status: res.status, headers, body: data });
+      }catch(err){
+        // If we collected failure details, show them for debugging
+        if (err && err.failures){
+          show({ error: err.message, failures: err.failures });
+        }else{
+          show({ error: err.message });
+        }
+      }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const nombre = document.getElementById('reg-nombre').value;
+      const correo = document.getElementById('reg-correo').value;
+      const pass = document.getElementById('reg-pass').value;
+
+      const body = { correo, pass };
+      if (nombre) body.nombre = nombre;
+
+      try{
+        const urls = [root + '/register', root + '/index.php/register'];
+        const res = await fetchWithFallback(urls, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json().catch(()=>({ error: 'No JSON response' }));
+        // Mostrar headers útiles
+        const headers = {};
+        res.headers.forEach((v,k)=> headers[k]=v);
+        show({ status: res.status, headers, body: data });
+      }catch(err){
+        if (err && err.failures){
+          show({ error: err.message, failures: err.failures });
+        }else{
+          show({ error: err.message });
+        }
+      }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const correo = document.getElementById('log-correo').value;
+      const pass = document.getElementById('log-pass').value;
+
+      try{
+        const urls = [root + '/login', root + '/index.php/login'];
+        const res = await fetchWithFallback(urls, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ correo, pass })
+        });
+
+        const data = await res.json().catch(()=>({ error: 'No JSON response' }));
+        const headers = {};
+        res.headers.forEach((v,k)=> headers[k]=v);
+
+        // Si el servidor envía header 'authorization', lo guardamos
+        const auth = res.headers.get('authorization') || headers['authorization'];
+        if (auth){
+          localStorage.setItem('jwt_token', auth);
+          refreshTokenUI();
+        }
+
+        show({ status: res.status, headers, body: data });
+      }catch(err){
+        show({ error: err.message });
+      }
+    });
+  </script>
+</body>
+</html>

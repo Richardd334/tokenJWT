@@ -1,0 +1,19 @@
+{
+    "name": "dinog/jwt",
+    "autoload": {
+        "psr-4": {
+            "Dinog\\Jwt\\": "app/",
+            "App\\": "app/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Richardd334",
+            "email": "dinogom78@gmail.com"
+        }
+    ],
+    "require": {
+        "phroute/phroute": "^2.2",
+        "firebase/php-jwt": "^6.11"
+    }
+}
